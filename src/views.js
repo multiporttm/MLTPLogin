@@ -76,6 +76,18 @@ ${alert(error)}
   <div class="actions"><button>Continue</button></div>
 </form>`, { aside: true });
 
+export const signinCodePage = ({ csrf, next, pending, error }) => layout('Check your email', `
+<h1>Check your email</h1>
+<p class="sub">Enter the 6-digit code we sent to your account’s email address.</p>
+${alert(error)}
+<form method="post" action="/signin/verify">
+  ${hidden({ csrf, next, pending })}
+  <label for="code">Verification code</label>
+  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+  <div class="actions"><button>Sign in</button></div>
+</form>
+<p class="sub"><a href="/signin?next=${encodeURIComponent(next)}">Start again</a></p>`, { aside: true });
+
 export const signupPage = ({ csrf, next, error, email = '', username = '', siteKey }) => layout('Create an account', `
 <h1>Create an account</h1>
 <p class="sub">Already have an account? <a href="/signin?next=${encodeURIComponent(next)}">Sign in</a></p>

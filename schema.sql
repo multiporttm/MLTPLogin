@@ -18,6 +18,13 @@ CREATE TABLE IF NOT EXISTS login_signups (
   tries INTEGER NOT NULL DEFAULT 0,
   expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS login_challenges (
+  hash TEXT PRIMARY KEY,        -- password was right; waiting for the emailed code
+  user_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS login_sessions (
   hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL,

@@ -56,6 +56,20 @@ async function call(path, { form, headers = {}, cookies = true } = {}) {
   return { status: res.status, text, location: res.headers.get('location'), json: () => JSON.parse(text) };
 }
 const api = (path, form, headers) => call(path, { form, headers, cookies: false });
+/** Password step, then the emailed code. */
+async function signIn(form) {
+  const res = await call('/signin', { form: { step: 'password', ...form } });
+  assert.equal(res.status, 200, 'password accepted');
+  assert.equal(res.location, null);
+  const pending = res.text.match(/name="pending" value="([^"]+)"/)[1];
+  const verify = { csrf: form.csrf, pending, next: form.next || '/account' };
+  const code = mail.text.match(/\d{6}/)[0];
+  const wrong = code === '000000' ? '111111' : '000000';
+  assert.equal((await call('/signin/verify', { form: { ...verify, code: wrong } })).status, 400, 'wrong sign-in code');
+  const done = await call('/signin/verify', { form: { ...verify, code } });
+  assert.equal((await call('/signin/verify', { form: { ...verify, code } })).status, 400, 'sign-in code is single use');
+  return done;
+}
 
 try {
   for (let i = 0; ; i++) {
@@ -146,11 +160,12 @@ try {
   await call('/signout', { form: { csrf, next: '/signin' } });
   const signin = { csrf, email: account.email, step: 'password' };
   assert.equal((await call('/signin', { form: { ...signin, password: 'wrong password' } })).status, 401);
-  res = await call('/signin', { form: { ...signin, password: account.password, next: authorize } });
+  res = await signIn({ ...signin, password: account.password, next: authorize });
   assert.equal(res.location, authorize, 'returns to the OAuth request after sign-in');
   await call('/signout', { form: { csrf, next: '/signin' } });
   for (const who of ['player1', 'PLAYER@example.com']) {
-    res = await call('/signin', { form: { csrf, step: 'password', email: who, password: 'oldpass' } });
+    res = await signIn({ csrf, email: who, password: 'oldpass' });
+    assert.equal(mail.to[0], 'player@example.com');
     assert.equal(res.location, '/account', `games account signs in as ${who}`);
   }
 
@@ -165,7 +180,7 @@ try {
   assert.equal((await api('/developers?url=javascript%3Aalert(1)')).status, 400);
   const connect = `/connect?${new URLSearchParams({ url: back })}`;
   assert.match((await api(connect)).location, /^\/signin\?next=/);
-  await call('/signin', { form: { csrf, step: 'password', email: 'player1', password: 'oldpass' } });
+  await signIn({ csrf, email: 'player1', password: 'oldpass' });
   assert.match((await call(connect)).text, /site\.example/);
   res = await call('/connect', { form: { csrf, url: back, decision: 'allow' } });
   const linkCode = new URL(res.location).searchParams.get('multiport_code');
