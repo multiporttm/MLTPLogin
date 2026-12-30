@@ -34,6 +34,12 @@ export async function hashPassword(password) {
 
 export async function verifyPassword(password, stored) {
   // Unknown accounts still cost one derivation, so timing does not reveal them.
+  // Accounts made on the games site store an unsalted SHA-256 in hex. They are left as they are
+  // while that site still signs people in against the same rows.
+  if (/^[0-9a-f]{64}$/.test(stored || '')) {
+    const digest = await crypto.subtle.digest('SHA-256', enc.encode(password));
+    return safeEqual([...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join(''), stored);
+  }
   const [salt, hash] = (stored || 'x.x').split('.');
   return safeEqual(await derive(password, salt), hash);
 }

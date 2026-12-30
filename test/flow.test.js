@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 
 const PORT = 8799;
 const BASE = `http://localhost:${PORT}`;
@@ -10,8 +11,22 @@ const STATE = '.wrangler/test-state';
 const wrangler = 'node_modules/.bin/wrangler';
 
 rmSync(STATE, { recursive: true, force: true });
-execFileSync(wrangler, ['d1', 'execute', 'multiport-login', '--local', '--persist-to', STATE, '--file=schema.sql'], { stdio: 'ignore' });
-const server = spawn(wrangler, ['dev', '--port', String(PORT), '--persist-to', STATE], { stdio: 'ignore', detached: true });
+execFileSync(wrangler, ['d1', 'execute', 'multiport-games-db', '--local', '--persist-to', STATE, '--file=schema.sql'], { stdio: 'ignore' });
+// An account as the games site stores it: unsalted SHA-256, signs in by username.
+const legacyHash = createHash('sha256').update('oldpass').digest('hex');
+execFileSync(wrangler, ['d1', 'execute', 'multiport-games-db', '--local', '--persist-to', STATE,
+  `--command=INSERT INTO users (username, email, password_hash, created_at) VALUES ('Player1', 'player@example.com', '${legacyHash}', 1)`], { stdio: 'ignore' });
+
+// Stand-in for the email service.
+let mail;
+const mailServer = createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', () => { mail = JSON.parse(body); res.end('{}'); });
+}).listen(PORT + 1, '127.0.0.1');
+
+const server = spawn(wrangler, ['dev', '--port', String(PORT), '--persist-to', STATE, '--local-upstream', `localhost:${PORT}`,
+  '--var', 'RESEND_API_KEY:test', '--var', `RESEND_URL:http://127.0.0.1:${PORT + 1}`], { stdio: 'ignore', detached: true });
 
 const jar = {};
 async function call(path, { form, headers = {}, cookies = true } = {}) {
@@ -42,13 +57,22 @@ try {
 
   await call('/signup');
   const csrf = jar.csrf;
-  const account = { csrf, name: 'Test <User>', email: 'test@example.com', password: 'correct horse battery' };
+  const account = { csrf, username: 'test_user', email: 'test@example.com', password: 'correct horse battery' };
 
   assert.equal((await call('/signup', { form: { ...account, csrf: 'wrong' } })).status, 403, 'bad CSRF token');
   assert.equal((await call('/signup', { form: account, headers: { origin: 'https://evil.example' } })).status, 403, 'foreign origin');
-  let res = await call('/signup', { form: { ...account, next: '//evil.example' } });
-  assert.equal(res.location, '/account', 'open redirect blocked');
-  assert.match((await call('/account')).text, /Test &lt;User&gt;/, 'name is escaped');
+  let res = await call('/signup', { form: { ...account, username: '<b>' } });
+  assert.equal(res.status, 400, 'bad username');
+  res = await call('/signup', { form: account });
+  const pending = res.text.match(/name="pending" value="([^"]+)"/)[1];
+  const verify = { csrf, pending, next: '//evil.example' };
+  const sentCode = mail.text.match(/\d{6}/)[0];
+  const wrong = sentCode === '000000' ? '111111' : '000000';
+  assert.equal((await call('/signup/verify', { form: { ...verify, code: wrong } })).status, 400, 'wrong code');
+  res = await call('/signup/verify', { form: { ...verify, code: sentCode } });
+  assert.equal(res.location, '/account', 'account created, open redirect blocked');
+  assert.match((await call('/account')).text, /test_user/);
+  assert.equal((await call('/signup', { form: { ...account, username: 'PLAYER1', email: 'new@example.com' } })).status, 409);
 
   const register = async (extra) => (await call('/developers', {
     form: { csrf, name: 'Demo', redirect_uris: 'https://app.example/cb', ...extra },
@@ -109,10 +133,17 @@ try {
   assert.equal((await call('/signin', { form: { ...signin, password: 'wrong password' } })).status, 401);
   res = await call('/signin', { form: { ...signin, password: account.password, next: authorize } });
   assert.equal(res.location, authorize, 'returns to the OAuth request after sign-in');
+  await call('/signout', { form: { csrf, next: '/signin' } });
+  for (const who of ['player1', 'PLAYER@example.com']) {
+    res = await call('/signin', { form: { csrf, step: 'password', email: who, password: 'oldpass' } });
+    assert.equal(res.location, '/account', `games account signs in as ${who}`);
+  }
+
   for (let i = 0; i < 10; i++) res = await call('/signin', { form: { ...signin, password: 'wrong password' } });
   assert.equal(res.status, 429, 'rate limited');
 
   console.log('All flow checks passed');
 } finally {
   process.kill(-server.pid);
+  mailServer.close();
 }

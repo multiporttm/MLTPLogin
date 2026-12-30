@@ -1,10 +1,14 @@
 {
   "name": "multiport-login",
+  "routes": [{ "pattern": "login.multiportllc.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
   "assets": { "directory": "public" },
   "d1_databases": [
-    // Replace database_id with the id printed by: npx wrangler d1 create multiport-login
-    { "binding": "DB", "database_name": "multiport-login", "database_id": "00000000-0000-0000-0000-000000000000" }
+    // Shared with Multiport Games: same accounts.
+    { "binding": "DB", "database_name": "multiport-games-db", "database_id": "cd9001e8-545f-46d6-85a8-2e4e66fc72d0" }
   ]
 }

@@ -19,7 +19,7 @@ async function authenticateClient(request, form, db) {
     }
   }
   if (!id) return null;
-  const client = await db.prepare('SELECT * FROM clients WHERE id = ?').bind(id).first();
+  const client = await db.prepare('SELECT * FROM login_clients WHERE id = ?').bind(id).first();
   if (!client) return null;
   if (client.secret_hash && !(secret && safeEqual(await sha256(secret), client.secret_hash))) return null;
   return client;
@@ -28,7 +28,7 @@ async function authenticateClient(request, form, db) {
 async function issueTokens(db, { client_id, user_id, scope }) {
   const access = randomToken();
   const refresh = randomToken();
-  const insert = db.prepare('INSERT INTO tokens (hash, kind, client_id, user_id, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)');
+  const insert = db.prepare('INSERT INTO login_tokens (hash, kind, client_id, user_id, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)');
   await db.batch([
     insert.bind(await sha256(access), 'access', client_id, user_id, scope, now() + ACCESS_TTL),
     insert.bind(await sha256(refresh), 'refresh', client_id, user_id, scope, now() + REFRESH_TTL),
@@ -44,7 +44,7 @@ export async function token(request, db) {
   const grantType = form.get('grant_type');
   if (grantType === 'authorization_code') {
     // DELETE ... RETURNING makes each code usable exactly once.
-    const code = await db.prepare('DELETE FROM codes WHERE hash = ? AND client_id = ? RETURNING *')
+    const code = await db.prepare('DELETE FROM login_codes WHERE hash = ? AND client_id = ? RETURNING *')
       .bind(await sha256(form.get('code') || ''), client.id).first();
     if (!code || code.expires_at < now() || code.redirect_uri !== form.get('redirect_uri')) return fail('invalid_grant');
     const verifier = form.get('code_verifier');
@@ -58,7 +58,7 @@ export async function token(request, db) {
 
   if (grantType === 'refresh_token') {
     // Refresh tokens rotate: the old one is consumed here.
-    const old = await db.prepare("DELETE FROM tokens WHERE hash = ? AND client_id = ? AND kind = 'refresh' RETURNING *")
+    const old = await db.prepare("DELETE FROM login_tokens WHERE hash = ? AND client_id = ? AND kind = 'refresh' RETURNING *")
       .bind(await sha256(form.get('refresh_token') || ''), client.id).first();
     if (!old || old.expires_at < now()) return fail('invalid_grant');
     return issueTokens(db, old);
@@ -71,7 +71,7 @@ export async function revoke(request, db) {
   const form = new URLSearchParams(await request.text());
   const client = await authenticateClient(request, form, db);
   if (!client) return fail('invalid_client', 401);
-  await db.prepare('DELETE FROM tokens WHERE hash = ? AND client_id = ?')
+  await db.prepare('DELETE FROM login_tokens WHERE hash = ? AND client_id = ?')
     .bind(await sha256(form.get('token') || ''), client.id).run();
   return json({});
 }
@@ -79,14 +79,14 @@ export async function revoke(request, db) {
 export async function userinfo(request, db) {
   const bearer = request.headers.get('authorization')?.match(/^Bearer (.+)$/i)?.[1];
   const row = bearer && await db.prepare(
-    `SELECT t.scope, u.id, u.name, u.email FROM tokens t JOIN users u ON u.id = t.user_id
+    `SELECT t.scope, u.id, u.username, u.email FROM login_tokens t JOIN users u ON u.id = t.user_id
      WHERE t.hash = ? AND t.kind = 'access' AND t.expires_at > ?`).bind(await sha256(bearer), now()).first();
   if (!row) return fail('invalid_token', 401, { 'www-authenticate': 'Bearer error="invalid_token"' });
   const scopes = row.scope.split(' ');
   return json({
-    sub: row.id,
-    ...(scopes.includes('profile') && { name: row.name }),
-    // Email addresses are not verified yet, so clients must not link accounts by email.
+    sub: String(row.id),
+    ...(scopes.includes('profile') && { name: row.username, preferred_username: row.username }),
+    // Not every account in the shared table has a verified address, so clients must not link accounts by email.
     ...(scopes.includes('email') && { email: row.email, email_verified: false }),
   });
 }

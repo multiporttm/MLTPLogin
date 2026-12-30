@@ -20,11 +20,27 @@ npm test         # end-to-end check of the whole flow
 
 ## Deploy
 
+Served at https://login.multiportllc.com. It shares the `multiport-games-db` D1 database, so
+Multiport Games accounts work here. It only adds `login_*` tables.
+
 ```bash
-npx wrangler d1 create multiport-login   # put the printed id in wrangler.jsonc
-npx wrangler d1 execute multiport-login --remote --file=schema.sql
+npx wrangler d1 execute multiport-games-db --remote --file=schema.sql
 npx wrangler deploy
 ```
+
+New accounts need an emailed code. Set the Resend key once; until then the sign-up page
+sends people to the games site.
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+```
+
+## Moving Multiport Games over
+
+- The games site's own login still reads the same rows, so existing password hashes are not rewritten.
+- Accounts created here use a stronger hash and can't sign in through the old games login.
+- The games site also offers Google sign-in and account deletion; this service has neither yet.
+- Once the old login is gone, upgrade older password hashes on each successful sign-in.
 
 ## Connect an app
 
@@ -40,10 +56,7 @@ Your app must check that the returned `state` matches the one it sent.
 
 ## Not included yet
 
-Add these before real users rely on it:
-
-- Email verification (`email_verified` is always `false`, so don't link accounts by email)
 - Password reset and two-factor sign in
 - OpenID Connect `id_token` (this is OAuth 2.0 with a userinfo endpoint)
 - Cleanup of expired sessions, codes and tokens
-- Stronger abuse protection: sign-in limits are per IP and email address
+- `email_verified` is always `false`, because older accounts in the shared table may be unverified

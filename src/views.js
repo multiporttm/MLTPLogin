@@ -3,7 +3,7 @@ export const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g,
 const e = escapeHtml;
 
 export const SCOPES = {
-  profile: 'See your name',
+  profile: 'See your username',
   email: 'See your email address',
 };
 
@@ -35,14 +35,14 @@ ${body}</section>
 </html>`;
 }
 
-export const emailPage = ({ csrf, next, error, email = '' }) => layout('Sign in', `
+export const emailPage = ({ csrf, next, error }) => layout('Sign in', `
 <h1>Sign in</h1>
 <p class="sub">New user? <a href="/signup?next=${encodeURIComponent(next)}">Create an account</a></p>
 ${alert(error)}
 <form method="post" action="/signin">
   ${hidden({ csrf, next, step: 'email' })}
-  <label for="email">Email address</label>
-  <input id="email" name="email" type="email" value="${e(email)}" autocomplete="username" required autofocus>
+  <label for="email">Email or username</label>
+  <input id="email" name="email" autocomplete="username" autocapitalize="none" maxlength="254" required autofocus>
   <div class="actions"><button>Continue</button></div>
 </form>`);
 
@@ -52,27 +52,43 @@ export const passwordPage = ({ csrf, next, email, error }) => layout('Enter your
 ${alert(error)}
 <form method="post" action="/signin">
   ${hidden({ csrf, next, email, step: 'password' })}
-  <input type="email" value="${e(email)}" autocomplete="username" hidden readonly>
+  <input value="${e(email)}" autocomplete="username" hidden readonly>
   <label for="password">Password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
   <div class="actions"><button>Continue</button></div>
 </form>`);
 
-export const signupPage = ({ csrf, next, error, email = '', name = '' }) => layout('Create an account', `
+export const signupPage = ({ csrf, next, error, email = '', username = '' }) => layout('Create an account', `
 <h1>Create an account</h1>
 <p class="sub">Already have an account? <a href="/signin?next=${encodeURIComponent(next)}">Sign in</a></p>
 ${alert(error)}
 <form method="post" action="/signup">
   ${hidden({ csrf, next })}
-  <label for="name">Full name</label>
-  <input id="name" name="name" value="${e(name)}" autocomplete="name" maxlength="100" required autofocus>
+  <label for="username">Username</label>
+  <input id="username" name="username" value="${e(username)}" autocomplete="username" autocapitalize="none" minlength="3" maxlength="20" required autofocus>
   <label for="email">Email address</label>
-  <input id="email" name="email" type="email" value="${e(email)}" autocomplete="username" maxlength="254" required>
+  <input id="email" name="email" type="email" value="${e(email)}" autocomplete="email" maxlength="254" required>
   <label for="password">Password</label>
   <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
   <p class="hint">At least 10 characters.</p>
+  <div class="actions"><button>Continue</button></div>
+</form>`);
+
+export const codePage = ({ csrf, next, email, pending, error }) => layout('Check your email', `
+<h1>Check your email</h1>
+<p class="sub">Enter the 6-digit code sent to <strong>${e(email)}</strong>.</p>
+${alert(error)}
+<form method="post" action="/signup/verify">
+  ${hidden({ csrf, next, email, pending })}
+  <label for="code">Verification code</label>
+  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
   <div class="actions"><button>Create account</button></div>
 </form>`);
+
+export const signupElsewherePage = () => layout('Create an account', `
+<h1>Create an account</h1>
+<p>New accounts are created on Multiport Games for now. You can use the same account here.</p>
+<p><a href="https://games.multiportllc.com/signup.html">Create your account</a> · <a href="/signin">Sign in</a></p>`);
 
 export const consentPage = ({ csrf, client, user, scopes, params }) => layout('Allow access', `
 <h1>${e(client.name)} wants access to your Multiport account</h1>
@@ -94,7 +110,7 @@ Allow only if you trust this app. You can remove access at any time.</p>
 </form>`);
 
 export const accountPage = ({ csrf, user, apps }) => layout('Your account', `
-<h1>Hi, ${e(user.name)}</h1>
+<h1>Hi, ${e(user.username)}</h1>
 <p class="chip">${e(user.email)}</p>
 <h2>Apps with access</h2>
 ${apps.length ? apps.map((a) => `
