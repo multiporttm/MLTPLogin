@@ -6,8 +6,8 @@ const COPY = {
 };
 
 // The logo's three bars as coloured cells: no image, which spam filters weigh against short emails.
-const BARS = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>${[[12, '#3ddc5c'], [21, '#f7e64c'], [28, '#3730d1']]
-  .map(([h, c], i) => `<td valign="bottom" style="padding-left:${i ? 3 : 0}px"><div style="width:7px;height:${h}px;border-radius:4px;background:${c};font-size:0;line-height:0">&nbsp;</div></td>`).join('')}</tr></table>`;
+const BARS = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>${[[8, '#3ddc5c'], [13, '#f7e64c'], [18, '#3730d1']]
+  .map(([h, c], i) => `<td valign="bottom" style="padding-left:${i ? 2 : 0}px"><div style="width:5px;height:${h}px;border-radius:3px;background:${c};font-size:0;line-height:0">&nbsp;</div></td>`).join('')}</tr></table>`;
 
 // Email apps ignore stylesheets and SVG, so this uses tables and inline styles.
 export function linkEmail(kind, link) {
@@ -23,8 +23,8 @@ export function linkEmail(kind, link) {
 <tr><td style="height:8px;background:#0071e3;background-image:linear-gradient(90deg,#0071e3,#00c896,#3730d1);font-size:0">&nbsp;</td></tr>
 <tr><td style="padding:32px 36px 36px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="padding-right:10px">${BARS}</td>
-<td style="font-size:19px;font-weight:700;color:#0f172a">Multiport</td></tr></table>
+<td style="padding-right:8px">${BARS}</td>
+<td style="font-size:15px;font-weight:700;color:#0f172a">Multiport</td></tr></table>
 <h1 style="margin:24px 0 8px;font-size:26px;line-height:1.25;color:#0f172a">${title}</h1>
 <p style="margin:0 0 28px;font-size:16px;line-height:1.5;color:#475569">${intro}</p>
 <a href="${url}" style="display:inline-block;background:#0071e3;color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;padding:14px 34px;border-radius:999px">${button}</a>

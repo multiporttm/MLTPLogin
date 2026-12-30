@@ -43,7 +43,7 @@ function layout(title, body, { wide = false, aside = false } = {}) {
 <body>
 <main class="${wide ? 'wide' : ''}">
 <section class="card">
-<a class="brand" href="/"><img src="/icon.svg" alt="" width="44" height="44">Multiport</a>
+<a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32">Multiport</a>
 ${body}</section>
 ${aside ? facts : ''}
 </main>
