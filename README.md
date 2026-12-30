@@ -20,7 +20,7 @@ npm test         # end-to-end check of the whole flow
 
 ## Deploy
 
-Served at https://login.multiportllc.com. It shares the `multiport-games-db` D1 database, so
+Served at https://oauth.multiportllc.com. It shares the `multiport-games-db` D1 database, so
 Multiport Games accounts work here. It only adds `login_*` tables.
 
 ```bash
