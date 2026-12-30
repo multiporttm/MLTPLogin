@@ -10,6 +10,10 @@ export const SCOPES = {
 const hidden = (fields) => Object.entries(fields)
   .map(([k, v]) => `<input type="hidden" name="${e(k)}" value="${e(v)}">`).join('');
 
+const widget = (siteKey) => siteKey
+  ? `<div class="cf-turnstile" data-sitekey="${e(siteKey)}" data-theme="light" data-size="flexible"></div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` : '';
+
 const alert = (message) => message ? `<p class="alert" role="alert">${e(message)}</p>` : '';
 
 // Keep these true: check the Multiport sites before changing a number.
@@ -59,7 +63,7 @@ ${alert(error)}
   <div class="actions"><button>Continue</button></div>
 </form>`, { aside: true });
 
-export const passwordPage = ({ csrf, next, email, error }) => layout('Enter your password', `
+export const passwordPage = ({ csrf, next, email, error, siteKey }) => layout('Enter your password', `
 <h1>Enter your password</h1>
 <p class="chip">${e(email)} <a href="/signin?next=${encodeURIComponent(next)}">Edit</a></p>
 ${alert(error)}
@@ -68,10 +72,11 @@ ${alert(error)}
   <input value="${e(email)}" autocomplete="username" hidden readonly>
   <label for="password">Password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+  ${widget(siteKey)}
   <div class="actions"><button>Continue</button></div>
 </form>`, { aside: true });
 
-export const signupPage = ({ csrf, next, error, email = '', username = '' }) => layout('Create an account', `
+export const signupPage = ({ csrf, next, error, email = '', username = '', siteKey }) => layout('Create an account', `
 <h1>Create an account</h1>
 <p class="sub">Already have an account? <a href="/signin?next=${encodeURIComponent(next)}">Sign in</a></p>
 ${alert(error)}
@@ -84,6 +89,7 @@ ${alert(error)}
   <label for="password">Password</label>
   <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
   <p class="hint">At least 10 characters.</p>
+  ${widget(siteKey)}
   <div class="actions"><button>Continue</button></div>
 </form>`, { aside: true });
 

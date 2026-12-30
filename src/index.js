@@ -3,6 +3,7 @@ import { now, randomToken, sha256, safeEqual, hashPassword, verifyPassword } fro
 import * as views from './views.js';
 import * as oauth from './oauth.js';
 import { sendCode } from './email.js';
+import { isHuman } from './human.js';
 
 const SESSION_TTL = 14 * 86400;
 const AUTH_PARAMS = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'code_challenge', 'code_challenge_method'];
@@ -50,6 +51,7 @@ function validRedirectUri(value) {
 
 async function route(request, env) {
   const db = env.DB;
+  const siteKey = env.TURNSTILE_SECRET ? env.TURNSTILE_SITE_KEY : undefined;
   const url = new URL(request.url);
   const { pathname, origin } = url;
   const method = request.method;
@@ -111,15 +113,18 @@ async function route(request, env) {
     const email = (form.get('email') || '').trim().slice(0, 254);
     if (!email) return page(views.emailPage({ csrf, next, error: 'Enter your email or username.' }), 400);
     // The password step is shown for anything typed, so it does not reveal who has an account.
-    if (form.get('step') !== 'password') return page(views.passwordPage({ csrf, next, email }));
+    if (form.get('step') !== 'password') return page(views.passwordPage({ siteKey, csrf, next, email }));
     if (await rateLimited(db, `signin:${ip}:${email.toLowerCase()}`, 10, 900) || await rateLimited(db, `signin:${ip}`, 50, 900)) {
-      return page(views.passwordPage({ csrf, next, email, error: 'Too many attempts. Try again in 15 minutes.' }), 429);
+      return page(views.passwordPage({ siteKey, csrf, next, email, error: 'Too many attempts. Try again in 15 minutes.' }), 429);
+    }
+    if (!(await isHuman(env, form.get('cf-turnstile-response'), ip))) {
+      return page(views.passwordPage({ siteKey, csrf, next, email, error: 'Please complete the “verify you are human” check.' }), 400);
     }
     const found = await db.prepare(
       `SELECT id, password_hash FROM users WHERE email = ?1 COLLATE NOCASE OR username = ?1 COLLATE NOCASE
        ORDER BY (email = ?1 COLLATE NOCASE) DESC LIMIT 1`).bind(email).first();
     if (!(await verifyPassword(form.get('password') || '', found?.password_hash)) || !found) {
-      return page(views.passwordPage({ csrf, next, email, error: 'Incorrect email, username or password.' }), 401);
+      return page(views.passwordPage({ siteKey, csrf, next, email, error: 'Incorrect email, username or password.' }), 401);
     }
     return startSession(found.id, next);
   }
@@ -127,17 +132,18 @@ async function route(request, env) {
   if (pathname === '/signup') {
     const next = localPath((form || url.searchParams).get('next'), origin);
     if (!env.RESEND_API_KEY) return page(views.signupElsewherePage());
-    if (method === 'GET') return page(views.signupPage({ csrf, next }));
+    if (method === 'GET') return page(views.signupPage({ siteKey, csrf, next }));
     const username = (form.get('username') || '').trim();
     const email = (form.get('email') || '').trim().toLowerCase();
     const password = form.get('password') || '';
-    const again = (error, status = 400) => page(views.signupPage({ csrf, next, username, email, error }), status);
+    const again = (error, status = 400) => page(views.signupPage({ siteKey, csrf, next, username, email, error }), status);
     if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return again('Use 3 to 20 letters, numbers or underscores.');
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return again('Enter a valid email address.');
     if (password.length < 10 || password.length > 200) return again('Use a password of 10 to 200 characters.');
     if (await rateLimited(db, `signup:${ip}`, 10, 3600) || await rateLimited(db, `signup:${email}`, 3, 3600)) {
       return again('Too many attempts. Try again later.', 429);
     }
+    if (!(await isHuman(env, form.get('cf-turnstile-response'), ip))) return again('Please complete the “verify you are human” check.');
     const taken = await db.prepare('SELECT 1 FROM users WHERE email = ?1 COLLATE NOCASE OR username = ?2 COLLATE NOCASE')
       .bind(email, username).first();
     if (taken) return again('That username or email is already registered.', 409);

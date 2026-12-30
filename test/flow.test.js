@@ -25,11 +25,21 @@ const mailServer = createServer((req, res) => {
   req.on('end', () => { mail = JSON.parse(body); res.end('{}'); });
 }).listen(PORT + 1, '127.0.0.1');
 
+// Stand-in for the human check: only the token "human" passes.
+const humanServer = createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; });
+  req.on('end', () => res.end(JSON.stringify({ success: new URLSearchParams(body).get('response') === 'human' })));
+}).listen(PORT + 2, '127.0.0.1');
+
 const server = spawn(wrangler, ['dev', '--port', String(PORT), '--persist-to', STATE, '--local-upstream', `localhost:${PORT}`,
+  '--var', 'TURNSTILE_SECRET:test', '--var', `TURNSTILE_URL:http://127.0.0.1:${PORT + 2}`,
   '--var', 'RESEND_API_KEY:test', '--var', `RESEND_URL:http://127.0.0.1:${PORT + 1}`], { stdio: 'ignore', detached: true });
 
 const jar = {};
 async function call(path, { form, headers = {}, cookies = true } = {}) {
+  // Every form passes the human check unless a test says otherwise.
+  if (form && !path.startsWith('/oauth/')) form = { 'cf-turnstile-response': 'human', ...form };
   const res = await fetch(BASE + path, {
     method: form ? 'POST' : 'GET',
     body: form && new URLSearchParams(form),
@@ -63,6 +73,11 @@ try {
   assert.equal((await call('/signup', { form: account, headers: { origin: 'https://evil.example' } })).status, 403, 'foreign origin');
   let res = await call('/signup', { form: { ...account, username: '<b>' } });
   assert.equal(res.status, 400, 'bad username');
+  for (const [path, form] of [['/signup', account], ['/signin', { csrf, step: 'password', email: 'player1', password: 'oldpass' }]]) {
+    res = await call(path, { form: { ...form, 'cf-turnstile-response': 'bot' } });
+    assert.equal(res.status, 400, `${path} needs the human check`);
+    assert.match(res.text, /class="cf-turnstile"/);
+  }
   res = await call('/signup', { form: account });
   const pending = res.text.match(/name="pending" value="([^"]+)"/)[1];
   const verify = { csrf, pending, next: '//evil.example' };
@@ -163,4 +178,5 @@ try {
 } finally {
   process.kill(-server.pid);
   mailServer.close();
+  humanServer.close();
 }

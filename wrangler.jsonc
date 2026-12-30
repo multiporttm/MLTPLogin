@@ -7,6 +7,8 @@
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
   "assets": { "directory": "public" },
+  // Cloudflare Turnstile. The matching TURNSTILE_SECRET is a Worker secret.
+  "vars": { "TURNSTILE_SITE_KEY": "0x4AAAAAAHJ6T3qF3G5Et7Rq" },
   "d1_databases": [
     // Shared with Multiport Games: same accounts.
     { "binding": "DB", "database_name": "multiport-games-db", "database_id": "cd9001e8-545f-46d6-85a8-2e4e66fc72d0" }
