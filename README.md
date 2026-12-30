@@ -42,7 +42,11 @@ npx wrangler secret put RESEND_API_KEY
 - The games site also offers Google sign-in and account deletion; this service has neither yet.
 - Once the old login is gone, upgrade older password hashes on each successful sign-in.
 
-## Connect an app
+## Add a sign-in link to a site
+
+Open `/developers`, enter the page to come back to, and copy the link. No registration needed.
+
+## Connect an app (full OAuth 2.0)
 
 Register it at `/developers`, then:
 

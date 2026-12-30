@@ -142,6 +142,23 @@ try {
   for (let i = 0; i < 10; i++) res = await call('/signin', { form: { ...signin, password: 'wrong password' } });
   assert.equal(res.status, 429, 'rate limited');
 
+  // "Sign in with Multiport" link: public developers page, consent, one-time code.
+  const back = 'https://site.example/welcome?x=1';
+  const dev = await api(`/developers?${new URLSearchParams({ url: back })}`);
+  assert.equal(dev.status, 200);
+  assert.match(dev.text, /connect\?url=https%3A%2F%2Fsite\.example/);
+  assert.equal((await api('/developers?url=javascript%3Aalert(1)')).status, 400);
+  const connect = `/connect?${new URLSearchParams({ url: back })}`;
+  assert.match((await api(connect)).location, /^\/signin\?next=/);
+  await call('/signin', { form: { csrf, step: 'password', email: 'player1', password: 'oldpass' } });
+  assert.match((await call(connect)).text, /site\.example/);
+  res = await call('/connect', { form: { csrf, url: back, decision: 'allow' } });
+  const linkCode = new URL(res.location).searchParams.get('multiport_code');
+  const check = (s) => api(`/connect/verify?${new URLSearchParams({ site: s, code: linkCode })}`);
+  assert.equal((await check('https://other.example')).status, 400, 'code is tied to its site');
+  assert.equal((await check('https://site.example')).json().username, 'Player1');
+  assert.equal((await check('https://site.example')).status, 400, 'code is single use');
+
   console.log('All flow checks passed');
 } finally {
   process.kill(-server.pid);

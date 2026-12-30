@@ -137,10 +137,30 @@ ${apps.length ? apps.map((a) => `
   <div class="actions"><button class="secondary">Sign out</button></div>
 </form>`, { wide: true });
 
-export const developersPage = ({ csrf, clients, created, error }) => layout('Developers', `
-<h1>Your apps</h1>
-<p class="sub">Register an app to add “Sign in with Multiport” to it.</p>
+export const developersPage = ({ csrf, origin, user, url = '', link, site, clients = [], created, error }) => layout('Developers', `
+<h1>Add “Sign in with Multiport”</h1>
+<p class="sub">Enter the page people should come back to. No account or setup needed.</p>
 ${alert(error)}
+<form method="get" action="/developers">
+  <label for="url">Your page’s address</label>
+  <input id="url" name="url" type="url" value="${e(url)}" placeholder="https://example.com/welcome" maxlength="500" required>
+  <div class="actions"><button>Get my link</button></div>
+</form>
+${link ? `<h2>1. Put this on your site</h2>
+<pre id="snippet">${e(`<a href="${link}">Sign in with Multiport</a>`)}</pre>
+<p class="hint">Or just the link:</p>
+<pre id="link">${e(link)}</pre>
+<h2>2. See who signed in</h2>
+<p>People come back to your page with <code>?multiport_code=…</code> added. Trade it, once, for their username:</p>
+<pre>${e(`const code = new URLSearchParams(location.search).get('multiport_code');
+if (code) {
+  const res = await fetch('${origin}/connect/verify?site=${encodeURIComponent(site)}&code=' + encodeURIComponent(code));
+  if (res.ok) console.log((await res.json()).username);
+}`)}</pre>
+<p class="hint">If the sign-in protects anything private, make this request from your server, not the browser.</p>` : ''}
+<details${created || clients.length || error && user ? ' open' : ''}>
+<summary>Advanced: full OAuth 2.0</summary>
+${!user ? '<p><a href="/signin?next=%2Fdevelopers">Sign in</a> to register an OAuth app.</p>' : `
 ${created ? `<div class="notice">
   <strong>${e(created.name)} is registered.</strong>
   <p>Client ID<br><code id="client-id">${e(created.id)}</code></p>
@@ -152,7 +172,7 @@ ${clients.map((c) => `
   <div><strong>${e(c.name)}</strong><code>${e(c.id)}</code><span class="hint">${e(c.redirect_uris)}</span></div>
   <button class="secondary">Delete</button>
 </form>`).join('')}
-<h2>Register a new app</h2>
+<h2>Register an app</h2>
 <form method="post" action="/developers">
   ${hidden({ csrf })}
   <label for="name">App name</label>
@@ -161,6 +181,23 @@ ${clients.map((c) => `
   <textarea id="redirect_uris" name="redirect_uris" rows="3" placeholder="https://example.com/callback" required></textarea>
   <label class="check"><input type="checkbox" name="public" value="1"> Browser or mobile app (no client secret)</label>
   <div class="actions"><button>Register app</button></div>
-</form>`, { wide: true });
+</form>`}
+</details>`, { wide: true });
+
+export const connectPage = ({ csrf, user, url, host }) => layout('Sign in', `
+<h1>Sign in to ${e(host)}</h1>
+<p class="chip">${e(user.username)}</p>
+<p><strong>${e(host)}</strong> will see your Multiport username. Continue only if you trust this site.</p>
+<form method="post" action="/connect">
+  ${hidden({ csrf, url })}
+  <div class="actions">
+    <button class="secondary" name="decision" value="deny">Cancel</button>
+    <button name="decision" value="allow">Continue</button>
+  </div>
+</form>
+<form method="post" action="/signout">
+  ${hidden({ csrf, next: `/connect?${new URLSearchParams({ url })}` })}
+  <button class="link">Use another account</button>
+</form>`);
 
 export const errorPage = (title, message) => layout(title, `<h1>${e(title)}</h1><p>${e(message)}</p>`);

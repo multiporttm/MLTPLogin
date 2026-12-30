@@ -63,6 +63,14 @@ async function route(request, env) {
   if (pathname === '/oauth/token' && method === 'POST') return oauth.token(request, db);
   if (pathname === '/oauth/revoke' && method === 'POST') return oauth.revoke(request, db);
   if (pathname === '/oauth/userinfo') return oauth.userinfo(request, db);
+  // Trades the code from a "Sign in with Multiport" link for the username, once.
+  if (pathname === '/connect/verify') {
+    const row = await db.prepare('DELETE FROM login_codes WHERE hash = ? AND client_id = ? RETURNING user_id, expires_at')
+      .bind(await sha256(url.searchParams.get('code') || ''), `link:${url.searchParams.get('site')}`).first();
+    const who = row && row.expires_at >= now()
+      && await db.prepare('SELECT id, username FROM users WHERE id = ?').bind(row.user_id).first();
+    return who ? json({ sub: String(who.id), username: who.username }) : json({ error: 'invalid_code' }, 400);
+  }
 
   // Everything below is used from a browser, with cookies.
   const jar = cookieJar(request);
@@ -167,6 +175,23 @@ async function route(request, env) {
     return redirect(target, [jar.set('session', '', 0)]);
   }
 
+  if (pathname === '/connect') {
+    let target;
+    const wanted = (form || url.searchParams).get('url') || '';
+    if (wanted.length <= 500 && validRedirectUri(wanted)) target = new URL(wanted);
+    if (!target) return page(views.errorPage('This link doesn’t work', 'The return address must be an https page.'), 400);
+    target.searchParams.delete('multiport_code');
+    if (!user) return signInFirst();
+    if (method === 'GET') return page(views.connectPage({ csrf, user, url: wanted, host: target.host }));
+    if (form.get('decision') === 'allow') {
+      const code = randomToken();
+      await db.prepare('INSERT INTO login_codes (hash, client_id, user_id, redirect_uri, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(await sha256(code), `link:${target.origin}`, user.id, target.toString(), 'profile', now() + 600).run();
+      target.searchParams.set('multiport_code', code);
+    }
+    return redirect(target.toString(), cookies);
+  }
+
   if (pathname === '/oauth/authorize') {
     const source = form || url.searchParams;
     const params = Object.fromEntries(AUTH_PARAMS.filter((k) => source.get(k)).map((k) => [k, source.get(k)]));
@@ -227,7 +252,7 @@ async function route(request, env) {
   }
 
   if (pathname === '/developers') {
-    if (!user) return signInFirst();
+    if (!user && method === 'POST') return signInFirst();
     let created;
     let error;
     if (method === 'POST') {
@@ -246,8 +271,18 @@ async function route(request, env) {
         created = { id, secret, name };
       }
     }
-    const { results } = await db.prepare('SELECT * FROM login_clients WHERE owner_id = ?').bind(user.id).all();
-    return page(views.developersPage({ csrf, clients: results, created, error }), error ? 400 : 200);
+    const results = user
+      ? (await db.prepare('SELECT * FROM login_clients WHERE owner_id = ?').bind(user.id).all()).results : [];
+    const wanted = (url.searchParams.get('url') || '').trim();
+    let link;
+    let site;
+    if (wanted) {
+      if (wanted.length <= 500 && validRedirectUri(wanted)) {
+        link = `${origin}/connect?${new URLSearchParams({ url: wanted })}`;
+        site = new URL(wanted).origin;
+      } else error = 'Use a full https address (http is allowed for localhost) with no #fragment.';
+    }
+    return page(views.developersPage({ csrf, origin, user, url: wanted, link, site, clients: results, created, error }), error ? 400 : 200);
   }
 
   if (pathname === '/developers/delete' && method === 'POST') {

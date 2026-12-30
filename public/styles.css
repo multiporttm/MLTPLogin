@@ -37,5 +37,7 @@ footer a{color:#fff}
 .facts h2{margin:0 0 16px;font-size:34px}
 .facts ul{list-style:none;margin:0;padding:0}
 .facts li{margin:0 0 12px;padding:14px 18px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25)}
+pre{margin:8px 0;padding:12px;border-radius:6px;background:#f1f5f9;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+details{margin-top:32px}summary{cursor:pointer;color:#505050}
 @media(max-width:900px){main{flex-direction:column;justify-content:center}.facts{flex:none;width:100%;max-width:440px;margin:28px 0 0}.facts h2{font-size:24px}}
 @media(max-width:600px){main{justify-content:center;padding:8px 12px 24px}.card{padding:28px 22px}.row{flex-direction:column;align-items:flex-start}}
