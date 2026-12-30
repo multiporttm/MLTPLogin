@@ -16,7 +16,6 @@ const alert = (message) => message ? `<p class="alert" role="alert">${e(message)
 const FACTS = [
   'Multiport Games has 200 free games you can play right in your browser.',
   'Multiport Fonts has more than 3,000 fonts to download.',
-  'Multiport Guard blocks ads on iPhone, iPad and Mac.',
   'Multiport is built and maintained by one independent developer.',
 ];
 
