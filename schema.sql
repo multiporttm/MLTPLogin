@@ -9,20 +9,14 @@ CREATE TABLE IF NOT EXISTS users (
   created_at INTEGER NOT NULL   -- milliseconds, as the games site writes it
 );
 -- Everything below belongs to this sign-in service.
-CREATE TABLE IF NOT EXISTS login_signups (
-  hash TEXT PRIMARY KEY,        -- ties the emailed code to the browser that asked for it
-  email TEXT NOT NULL,
-  username TEXT NOT NULL,
-  password_hash TEXT NOT NULL,
-  code TEXT NOT NULL,
-  tries INTEGER NOT NULL DEFAULT 0,
-  expires_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS login_challenges (
-  hash TEXT PRIMARY KEY,        -- password was right; waiting for the emailed code
-  user_id INTEGER NOT NULL,
-  code TEXT NOT NULL,
-  tries INTEGER NOT NULL DEFAULT 0,
+CREATE TABLE IF NOT EXISTS login_links (
+  hash TEXT PRIMARY KEY,        -- of the token in the emailed link
+  kind TEXT NOT NULL,           -- 'signin' or 'signup'
+  user_id INTEGER,              -- signin
+  email TEXT,                   -- signup
+  username TEXT,                -- signup
+  password_hash TEXT,           -- signup
+  next TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS login_sessions (

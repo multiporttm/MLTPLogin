@@ -28,7 +28,7 @@ npx wrangler d1 execute multiport-games-db --remote --file=schema.sql
 npx wrangler deploy
 ```
 
-New accounts need an emailed code. Set the Resend key once; until then the sign-up page
+Signing up and signing in are confirmed by an emailed link. Set the Resend key once; until then the sign-up page
 sends people to the games site.
 
 ```bash

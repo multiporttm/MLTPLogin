@@ -56,19 +56,23 @@ async function call(path, { form, headers = {}, cookies = true } = {}) {
   return { status: res.status, text, location: res.headers.get('location'), json: () => JSON.parse(text) };
 }
 const api = (path, form, headers) => call(path, { form, headers, cookies: false });
-/** Password step, then the emailed code. */
+/** Opens the emailed link, then presses its button. */
+async function follow(csrf, extra) {
+  const link = new URL(mail.text.match(/https?:\S+\/verify\?token=\S+/)[0]);
+  assert.equal(link.origin, BASE);
+  assert.match(mail.html, /<a href="[^"]*\/verify\?token=/);
+  for (let i = 0; i < 2; i++) assert.equal((await call(link.pathname + link.search)).status, 200, 'opening does not use it up');
+  const form = { csrf, token: link.searchParams.get('token'), ...extra };
+  const done = await call('/verify', { form });
+  if (done.status === 303) assert.equal((await call('/verify', { form })).status, 400, 'link is single use');
+  return done;
+}
+/** Password step, then the emailed link. */
 async function signIn(form) {
   const res = await call('/signin', { form: { step: 'password', ...form } });
   assert.equal(res.status, 200, 'password accepted');
-  assert.equal(res.location, null);
-  const pending = res.text.match(/name="pending" value="([^"]+)"/)[1];
-  const verify = { csrf: form.csrf, pending, next: form.next || '/account' };
-  const code = mail.text.match(/\d{6}/)[0];
-  const wrong = code === '000000' ? '111111' : '000000';
-  assert.equal((await call('/signin/verify', { form: { ...verify, code: wrong } })).status, 400, 'wrong sign-in code');
-  const done = await call('/signin/verify', { form: { ...verify, code } });
-  assert.equal((await call('/signin/verify', { form: { ...verify, code } })).status, 400, 'sign-in code is single use');
-  return done;
+  assert.equal(res.location, null, 'no session before the link');
+  return follow(form.csrf);
 }
 
 try {
@@ -92,13 +96,9 @@ try {
     assert.equal(res.status, 400, `${path} needs the human check`);
     assert.match(res.text, /class="cf-turnstile"/);
   }
-  res = await call('/signup', { form: account });
-  const pending = res.text.match(/name="pending" value="([^"]+)"/)[1];
-  const verify = { csrf, pending, next: '//evil.example' };
-  const sentCode = mail.text.match(/\d{6}/)[0];
-  const wrong = sentCode === '000000' ? '111111' : '000000';
-  assert.equal((await call('/signup/verify', { form: { ...verify, code: wrong } })).status, 400, 'wrong code');
-  res = await call('/signup/verify', { form: { ...verify, code: sentCode } });
+  res = await call('/signup', { form: { ...account, next: '//evil.example' } });
+  assert.equal((await follow(csrf, { password: 'not the password' })).status, 400, 'sign-up link needs the password');
+  res = await follow(csrf, { password: account.password });
   assert.equal(res.location, '/account', 'account created, open redirect blocked');
   assert.match((await call('/account')).text, /test_user/);
   assert.equal((await call('/signup', { form: { ...account, username: 'PLAYER1', email: 'new@example.com' } })).status, 409);

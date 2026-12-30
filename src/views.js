@@ -76,18 +76,6 @@ ${alert(error)}
   <div class="actions"><button>Continue</button></div>
 </form>`, { aside: true });
 
-export const signinCodePage = ({ csrf, next, pending, error }) => layout('Check your email', `
-<h1>Check your email</h1>
-<p class="sub">Enter the 6-digit code we sent to your account’s email address.</p>
-${alert(error)}
-<form method="post" action="/signin/verify">
-  ${hidden({ csrf, next, pending })}
-  <label for="code">Verification code</label>
-  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
-  <div class="actions"><button>Sign in</button></div>
-</form>
-<p class="sub"><a href="/signin?next=${encodeURIComponent(next)}">Start again</a></p>`, { aside: true });
-
 export const signupPage = ({ csrf, next, error, email = '', username = '', siteKey }) => layout('Create an account', `
 <h1>Create an account</h1>
 <p class="sub">Already have an account? <a href="/signin?next=${encodeURIComponent(next)}">Sign in</a></p>
@@ -105,15 +93,20 @@ ${alert(error)}
   <div class="actions"><button>Continue</button></div>
 </form>`, { aside: true });
 
-export const codePage = ({ csrf, next, email, pending, error }) => layout('Check your email', `
+export const sentPage = ({ next, to }) => layout('Check your email', `
 <h1>Check your email</h1>
-<p class="sub">Enter the 6-digit code sent to <strong>${e(email)}</strong>.</p>
+<p>We sent a link to <strong>${e(to)}</strong>. Open it to continue. You will be signed in on the browser where you open it.</p>
+<p class="hint">The link works for 15 minutes. Check your spam folder if you don’t see it.</p>
+<p class="sub"><a href="/signin?next=${encodeURIComponent(next)}">Start again</a></p>`, { aside: true });
+
+export const confirmPage = ({ csrf, token, kind, error }) => layout(kind === 'signup' ? 'Finish your account' : 'Sign in', `
+<h1>${kind === 'signup' ? 'Finish your account' : 'Finish signing in'}</h1>
 ${alert(error)}
-<form method="post" action="/signup/verify">
-  ${hidden({ csrf, next, email, pending })}
-  <label for="code">Verification code</label>
-  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
-  <div class="actions"><button>Create account</button></div>
+<form method="post" action="/verify">
+  ${hidden({ csrf, token })}
+  ${kind === 'signup' ? `<label for="password">Enter the password you chose</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>` : '<p class="sub">Press the button to sign in on this browser.</p>'}
+  <div class="actions"><button>${kind === 'signup' ? 'Create account' : 'Sign in'}</button></div>
 </form>`, { aside: true });
 
 export const signupElsewherePage = () => layout('Create an account', `

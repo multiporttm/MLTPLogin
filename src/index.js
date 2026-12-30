@@ -2,7 +2,7 @@ import { html, redirect, json, cookieJar } from './http.js';
 import { now, randomToken, sha256, safeEqual, hashPassword, verifyPassword } from './security.js';
 import * as views from './views.js';
 import * as oauth from './oauth.js';
-import { sendCode } from './email.js';
+import { sendLink } from './email.js';
 import { isHuman } from './human.js';
 
 const SESSION_TTL = 14 * 86400;
@@ -18,8 +18,6 @@ export default {
     }
   },
 };
-
-const newCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
 
 /** Only allow redirects back to this site after sign-in. */
 function localPath(next, origin) {
@@ -103,6 +101,12 @@ async function route(request, env) {
       .bind(await sha256(value), userId, now() + SESSION_TTL).run();
     return redirect(next, [jar.set('session', value, SESSION_TTL)]);
   };
+  const emailLink = async (to, { kind, user_id = null, email = null, username = null, password_hash = null, next }) => {
+    const token = randomToken();
+    await db.prepare('INSERT INTO login_links (hash, kind, user_id, email, username, password_hash, next, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(await sha256(token), kind, user_id, email, username, password_hash, next, now() + 900).run();
+    return sendLink(env, to, kind, `${origin}/verify?token=${token}`);
+  };
   const signInFirst = () => redirect(`/signin?next=${encodeURIComponent(pathname + url.search)}`, cookies);
   const ip = request.headers.get('cf-connecting-ip') || 'local';
 
@@ -133,31 +137,11 @@ async function route(request, env) {
     if (await rateLimited(db, `code:${found.id}`, 5, 900)) {
       return page(views.passwordPage({ siteKey, csrf, next, email, error: 'Too many codes requested. Try again in 15 minutes.' }), 429);
     }
-    const pending = randomToken();
-    const code = newCode();
-    await db.prepare('INSERT INTO login_challenges (hash, user_id, code, expires_at) VALUES (?, ?, ?, ?)')
-      .bind(await sha256(pending), found.id, code, now() + 600).run();
-    if (!(await sendCode(env, found.email, code))) {
+    if (!(await emailLink(found.email, { kind: 'signin', user_id: found.id, next }))) {
       return page(views.passwordPage({ siteKey, csrf, next, email, error: 'The email could not be sent. Try again later.' }), 502);
     }
-    return page(views.signinCodePage({ csrf, next, pending }));
-  }
-
-  if (pathname === '/signin/verify' && method === 'POST') {
-    const next = localPath(form.get('next'), origin);
-    const pending = form.get('pending') || '';
-    const hash = await sha256(pending);
-    const row = await db.prepare('UPDATE login_challenges SET tries = tries + 1 WHERE hash = ? RETURNING *').bind(hash).first();
-    if (!row || row.tries > 5 || row.expires_at < now()) {
-      return page(views.errorPage('Code expired', 'Go to the sign-in page and start again.'), 400);
-    }
-    if (!safeEqual((form.get('code') || '').trim(), row.code)) {
-      return page(views.signinCodePage({ csrf, next, pending, error: 'Incorrect code.' }), 400);
-    }
-    // Deleting first means two requests with the same code cannot both sign in.
-    const used = await db.prepare('DELETE FROM login_challenges WHERE hash = ? RETURNING user_id').bind(hash).first();
-    if (!used) return page(views.errorPage('Code expired', 'Go to the sign-in page and start again.'), 400);
-    return startSession(used.user_id, next);
+    // The address is not shown: whoever typed the password may only know the username.
+    return page(views.sentPage({ next, to: 'your account’s email address' }));
   }
 
   if (pathname === '/signup') {
@@ -178,31 +162,33 @@ async function route(request, env) {
     const taken = await db.prepare('SELECT 1 FROM users WHERE email = ?1 COLLATE NOCASE OR username = ?2 COLLATE NOCASE')
       .bind(email, username).first();
     if (taken) return again('That username or email is already registered.', 409);
-    const pending = randomToken();
-    const code = newCode();
-    await db.prepare('INSERT INTO login_signups (hash, email, username, password_hash, code, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(await sha256(pending), email, username, await hashPassword(password), code, now() + 600).run();
-    if (!(await sendCode(env, email, code))) return again('The email could not be sent. Try again later.', 502);
-    return page(views.codePage({ csrf, next, email, pending }));
+    const sent = await emailLink(email, { kind: 'signup', email, username, password_hash: await hashPassword(password), next });
+    if (!sent) return again('The email could not be sent. Try again later.', 502);
+    return page(views.sentPage({ next, to: email }));
   }
 
-  if (pathname === '/signup/verify' && method === 'POST') {
-    const next = localPath(form.get('next'), origin);
-    const pending = form.get('pending') || '';
-    const hash = await sha256(pending);
-    const row = await db.prepare('UPDATE login_signups SET tries = tries + 1 WHERE hash = ? RETURNING *').bind(hash).first();
-    if (!row || row.tries > 5 || row.expires_at < now()) {
-      return page(views.errorPage('Code expired', 'Start again from “Create an account”.'), 400);
+  // Opening the link changes nothing (mail scanners open links); the button does.
+  if (pathname === '/verify') {
+    const token = (form || url.searchParams).get('token') || '';
+    const hash = await sha256(token);
+    const row = await db.prepare('SELECT * FROM login_links WHERE hash = ? AND expires_at > ?').bind(hash, now()).first();
+    const gone = () => page(views.errorPage('This link has expired', 'Go to the sign-in page and start again.'), 400);
+    if (!row) return gone();
+    if (method === 'GET') return page(views.confirmPage({ csrf, token, kind: row.kind }));
+    // A sign-up link only finishes for someone who also knows the password chosen for it.
+    if (row.kind === 'signup') {
+      const again = (error, status) => page(views.confirmPage({ csrf, token, kind: row.kind, error }), status);
+      if (await rateLimited(db, `verify:${hash}`, 10, 900)) return again('Too many attempts. Start again later.', 429);
+      if (!(await verifyPassword(form.get('password') || '', row.password_hash))) return again('That is not the password you chose.', 400);
     }
-    if (!safeEqual((form.get('code') || '').trim(), row.code)) {
-      return page(views.codePage({ csrf, next, email: row.email, pending, error: 'Incorrect code.' }), 400);
-    }
-    await db.prepare('DELETE FROM login_signups WHERE hash = ?').bind(hash).run();
+    // Deleting first means a link cannot be used twice.
+    if (!(await db.prepare('DELETE FROM login_links WHERE hash = ? RETURNING hash').bind(hash).first())) return gone();
+    if (row.kind === 'signin') return startSession(row.user_id, row.next);
     const inserted = await db.prepare(
       'INSERT INTO users (username, email, password_hash, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id')
       .bind(row.username, row.email, row.password_hash, Date.now()).first();
     if (!inserted) return page(views.errorPage('Account not created', 'That username or email is already registered.'), 409);
-    return startSession(inserted.id, next);
+    return startSession(inserted.id, row.next);
   }
 
   if (pathname === '/signout' && method === 'POST') {
