@@ -12,7 +12,20 @@ const hidden = (fields) => Object.entries(fields)
 
 const alert = (message) => message ? `<p class="alert" role="alert">${e(message)}</p>` : '';
 
-function layout(title, body, { wide = false } = {}) {
+// Keep these true: check the Multiport sites before changing a number.
+const FACTS = [
+  'Multiport Games has 200 free games you can play right in your browser.',
+  'Multiport Fonts has more than 3,000 fonts to download.',
+  'Multiport Guard blocks ads on iPhone, iPad and Mac.',
+  'Multiport is built and maintained by one independent developer.',
+];
+
+const facts = `<aside class="facts">
+<h2>Did you know?</h2>
+<ul>${FACTS.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+</aside>`;
+
+function layout(title, body, { wide = false, aside = false } = {}) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -29,6 +42,7 @@ function layout(title, body, { wide = false } = {}) {
 <section class="card">
 <a class="brand" href="/"><img src="/icon.svg" alt="" width="44" height="44">Multiport</a>
 ${body}</section>
+${aside ? facts : ''}
 </main>
 <footer><a href="https://multiportllc.com">© Multiport</a><a href="https://multiportllc.com/privacy.html">Privacy</a><a href="https://multiportllc.com/terms.html">Terms</a><a href="/developers">Developers</a><a href="/account">Your account</a></footer>
 </body>
@@ -44,7 +58,7 @@ ${alert(error)}
   <label for="email">Email or username</label>
   <input id="email" name="email" autocomplete="username" autocapitalize="none" maxlength="254" required autofocus>
   <div class="actions"><button>Continue</button></div>
-</form>`);
+</form>`, { aside: true });
 
 export const passwordPage = ({ csrf, next, email, error }) => layout('Enter your password', `
 <h1>Enter your password</h1>
@@ -56,7 +70,7 @@ ${alert(error)}
   <label for="password">Password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
   <div class="actions"><button>Continue</button></div>
-</form>`);
+</form>`, { aside: true });
 
 export const signupPage = ({ csrf, next, error, email = '', username = '' }) => layout('Create an account', `
 <h1>Create an account</h1>
@@ -72,7 +86,7 @@ ${alert(error)}
   <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
   <p class="hint">At least 10 characters.</p>
   <div class="actions"><button>Continue</button></div>
-</form>`);
+</form>`, { aside: true });
 
 export const codePage = ({ csrf, next, email, pending, error }) => layout('Check your email', `
 <h1>Check your email</h1>
@@ -83,12 +97,12 @@ ${alert(error)}
   <label for="code">Verification code</label>
   <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
   <div class="actions"><button>Create account</button></div>
-</form>`);
+</form>`, { aside: true });
 
 export const signupElsewherePage = () => layout('Create an account', `
 <h1>Create an account</h1>
 <p>New accounts are created on Multiport Games for now. You can use the same account here.</p>
-<p><a href="https://games.multiportllc.com/signup.html">Create your account</a> · <a href="/signin">Sign in</a></p>`);
+<p><a href="https://games.multiportllc.com/signup.html">Create your account</a> · <a href="/signin">Sign in</a></p>`, { aside: true });
 
 export const consentPage = ({ csrf, client, user, scopes, params }) => layout('Allow access', `
 <h1>${e(client.name)} wants access to your Multiport account</h1>
