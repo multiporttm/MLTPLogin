@@ -143,10 +143,25 @@ ${apps.length ? apps.map((a) => `
   <div><strong>${e(a.name)}</strong><span class="hint">${a.scope.split(' ').map((s) => e(SCOPES[s])).join(', ')}</span></div>
   <button class="secondary">Remove access</button>
 </form>`).join('') : '<p class="hint">No apps yet.</p>'}
+<p><a href="/account/password">Change password</a></p>
 <form method="post" action="/signout">
   ${hidden({ csrf, next: '/signin' })}
   <div class="actions"><button class="secondary">Sign out</button></div>
 </form>`, { wide: true });
+
+export const passwordChangePage = ({ csrf, error }) => layout('Change password', `
+<h1>Change your password</h1>
+<p class="sub">This signs you out everywhere else.</p>
+${alert(error)}
+<form method="post" action="/account/password">
+  ${hidden({ csrf })}
+  <label for="current">Current password</label>
+  <input id="current" name="current" type="password" autocomplete="current-password" required autofocus>
+  <label for="password">New password</label>
+  <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required>
+  <p class="hint">At least 10 characters. The new password works here, but not on the older Multiport Games sign-in.</p>
+  <div class="actions"><button>Change password</button></div>
+</form>`);
 
 export const developersPage = ({ csrf, origin, user, url = '', link, site, clients = [], created, error }) => layout('Developers', `
 <h1>Add “Sign in with Multiport”</h1>

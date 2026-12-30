@@ -267,6 +267,26 @@ async function route(request, env) {
     return page(views.accountPage({ csrf, user, apps: results }));
   }
 
+  if (pathname === '/account/password') {
+    if (!user) return signInFirst();
+    if (method === 'GET') return page(views.passwordChangePage({ csrf }));
+    const again = (error, status = 400) => page(views.passwordChangePage({ csrf, error }), status);
+    const password = form.get('password') || '';
+    if (password.length < 10 || password.length > 200) return again('Use a password of 10 to 200 characters.');
+    if (await rateLimited(db, `change:${user.id}`, 10, 900)) return again('Too many attempts. Try again in 15 minutes.', 429);
+    const { password_hash: stored } = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first();
+    if (!(await verifyPassword(form.get('current') || '', stored))) return again('Your current password is not right.');
+    // Whoever knew the old password loses every way in: sessions, pending links and app tokens.
+    await db.batch([
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(password), user.id),
+      db.prepare('DELETE FROM login_sessions WHERE user_id = ? AND hash != ?').bind(user.id, await sha256(sessionToken)),
+      db.prepare('DELETE FROM login_links WHERE user_id = ?').bind(user.id),
+      db.prepare('DELETE FROM login_codes WHERE user_id = ?').bind(user.id),
+      db.prepare('DELETE FROM login_tokens WHERE user_id = ?').bind(user.id),
+    ]);
+    return redirect('/account', cookies);
+  }
+
   if (pathname === '/account/revoke' && method === 'POST') {
     if (!user) return signInFirst();
     await db.batch(['login_grants', 'login_codes', 'login_tokens'].map((table) =>

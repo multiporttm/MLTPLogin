@@ -98,6 +98,7 @@ try {
   }
   res = await call('/signup', { form: { ...account, next: '//evil.example' } });
   assert.equal((await follow(csrf, { password: 'not the password' })).status, 400, 'sign-up link needs the password');
+  assert.doesNotMatch(mail.html, /change your password/);
   res = await follow(csrf, { password: account.password });
   assert.equal(res.location, '/account', 'account created, open redirect blocked');
   assert.match((await call('/account')).text, /test_user/);
@@ -169,6 +170,16 @@ try {
     assert.equal(res.location, '/account', `games account signs in as ${who}`);
   }
 
+  // The sign-in email warns and links to the password page; the sign-up one does not.
+  assert.match(mail.html, /\/account\/password/);
+  const change = { csrf, current: 'oldpass', password: 'a brand new password' };
+  assert.equal((await call('/account/password', { form: { ...change, current: 'nope' } })).status, 400);
+  assert.equal((await call('/account/password', { form: change })).location, '/account');
+  await call('/signout', { form: { csrf, next: '/signin' } });
+  assert.equal((await call('/signin', { form: { csrf, step: 'password', email: 'player1', password: 'oldpass' } })).status, 401, 'old password is gone');
+  assert.equal((await signIn({ csrf, email: 'player1', password: change.password })).location, '/account');
+  await call('/signout', { form: { csrf, next: '/signin' } });
+
   for (let i = 0; i < 10; i++) res = await call('/signin', { form: { ...signin, password: 'wrong password' } });
   assert.equal(res.status, 429, 'rate limited');
 
@@ -180,7 +191,7 @@ try {
   assert.equal((await api('/developers?url=javascript%3Aalert(1)')).status, 400);
   const connect = `/connect?${new URLSearchParams({ url: back })}`;
   assert.match((await api(connect)).location, /^\/signin\?next=/);
-  await signIn({ csrf, email: 'player1', password: 'oldpass' });
+  await signIn({ csrf, email: 'player1', password: 'a brand new password' });
   assert.match((await call(connect)).text, /site\.example/);
   res = await call('/connect', { form: { csrf, url: back, decision: 'allow' } });
   const linkCode = new URL(res.location).searchParams.get('multiport_code');
