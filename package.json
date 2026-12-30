@@ -1,0 +1,13 @@
+{
+  "name": "mltp-login",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:local": "wrangler d1 execute mltp-login --local --file=schema.sql",
+    "dev": "npm run db:local && wrangler dev",
+    "test": "node test/flow.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
