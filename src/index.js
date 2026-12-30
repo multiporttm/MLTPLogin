@@ -2,7 +2,6 @@ import { html, redirect, json, cookieJar } from './http.js';
 import { now, randomToken, sha256, safeEqual, hashPassword, verifyPassword } from './security.js';
 import * as views from './views.js';
 import * as oauth from './oauth.js';
-import css from './styles.js';
 
 const SESSION_TTL = 14 * 86400;
 const AUTH_PARAMS = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'code_challenge', 'code_challenge_method'];
@@ -58,7 +57,6 @@ async function route(request, db) {
       'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type',
       'access-control-allow-methods': 'GET, POST' } });
   }
-  if (pathname === '/styles.css') return new Response(css, { headers: { 'content-type': 'text/css' } });
   if (pathname === '/.well-known/oauth-authorization-server') return oauth.metadata(origin);
   if (pathname === '/oauth/token' && method === 'POST') return oauth.token(request, db);
   if (pathname === '/oauth/revoke' && method === 'POST') return oauth.revoke(request, db);

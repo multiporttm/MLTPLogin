@@ -10,7 +10,7 @@ const STATE = '.wrangler/test-state';
 const wrangler = 'node_modules/.bin/wrangler';
 
 rmSync(STATE, { recursive: true, force: true });
-execFileSync(wrangler, ['d1', 'execute', 'mltp-login', '--local', '--persist-to', STATE, '--file=schema.sql'], { stdio: 'ignore' });
+execFileSync(wrangler, ['d1', 'execute', 'multiport-login', '--local', '--persist-to', STATE, '--file=schema.sql'], { stdio: 'ignore' });
 const server = spawn(wrangler, ['dev', '--port', String(PORT), '--persist-to', STATE], { stdio: 'ignore', detached: true });
 
 const jar = {};

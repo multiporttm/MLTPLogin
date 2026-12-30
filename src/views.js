@@ -18,15 +18,19 @@ function layout(title, body, { wide = false } = {}) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(title)} · MLTP</title>
+<title>${e(title)} · Multiport</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header><a class="brand" href="/"><span class="mark">M</span>MLTP</a></header>
 <main class="${wide ? 'wide' : ''}">
-<section class="card">${body}</section>
+<section class="card">
+<a class="brand" href="/"><img src="/icon.svg" alt="" width="44" height="44">Multiport</a>
+${body}</section>
 </main>
-<footer><span>© MLTP</span><a href="/developers">Developers</a><a href="/account">Your account</a></footer>
+<footer><a href="https://multiportllc.com">© Multiport</a><a href="https://multiportllc.com/privacy.html">Privacy</a><a href="https://multiportllc.com/terms.html">Terms</a><a href="/developers">Developers</a><a href="/account">Your account</a></footer>
 </body>
 </html>`;
 }
@@ -71,7 +75,7 @@ ${alert(error)}
 </form>`);
 
 export const consentPage = ({ csrf, client, user, scopes, params }) => layout('Allow access', `
-<h1>${e(client.name)} wants access to your MLTP account</h1>
+<h1>${e(client.name)} wants access to your Multiport account</h1>
 <p class="chip">${e(user.email)}</p>
 <p>This will allow <strong>${e(client.name)}</strong> to:</p>
 <ul class="scopes">${scopes.map((s) => `<li>${e(SCOPES[s])}</li>`).join('')}</ul>
@@ -106,7 +110,7 @@ ${apps.length ? apps.map((a) => `
 
 export const developersPage = ({ csrf, clients, created, error }) => layout('Developers', `
 <h1>Your apps</h1>
-<p class="sub">Register an app to add “Sign in with MLTP” to it.</p>
+<p class="sub">Register an app to add “Sign in with Multiport” to it.</p>
 ${alert(error)}
 ${created ? `<div class="notice">
   <strong>${e(created.name)} is registered.</strong>

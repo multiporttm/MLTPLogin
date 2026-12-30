@@ -1,9 +1,10 @@
 {
-  "name": "mltp-login",
+  "name": "multiport-login",
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
+  "assets": { "directory": "public" },
   "d1_databases": [
-    // Replace database_id with the id printed by: npx wrangler d1 create mltp-login
-    { "binding": "DB", "database_name": "mltp-login", "database_id": "00000000-0000-0000-0000-000000000000" }
+    // Replace database_id with the id printed by: npx wrangler d1 create multiport-login
+    { "binding": "DB", "database_name": "multiport-login", "database_id": "00000000-0000-0000-0000-000000000000" }
   ]
 }

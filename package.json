@@ -1,9 +1,9 @@
 {
-  "name": "mltp-login",
+  "name": "multiport-login",
   "private": true,
   "type": "module",
   "scripts": {
-    "db:local": "wrangler d1 execute mltp-login --local --file=schema.sql",
+    "db:local": "wrangler d1 execute multiport-login --local --file=schema.sql",
     "dev": "npm run db:local && wrangler dev",
     "test": "node test/flow.test.js"
   },

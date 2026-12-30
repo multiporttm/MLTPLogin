@@ -1,6 +1,6 @@
-# MLTP Login
+# Multiport Login
 
-"Sign in with MLTP": a small OAuth 2.0 authorization server with its own sign-in pages,
+"Sign in with Multiport": a small OAuth 2.0 authorization server with its own sign-in pages,
 running on Cloudflare Workers and D1.
 
 ## What's in it
@@ -21,8 +21,8 @@ npm test         # end-to-end check of the whole flow
 ## Deploy
 
 ```bash
-npx wrangler d1 create mltp-login   # put the printed id in wrangler.jsonc
-npx wrangler d1 execute mltp-login --remote --file=schema.sql
+npx wrangler d1 create multiport-login   # put the printed id in wrangler.jsonc
+npx wrangler d1 execute multiport-login --remote --file=schema.sql
 npx wrangler deploy
 ```
 
