@@ -8,6 +8,9 @@ import { isHuman } from './human.js';
 const SESSION_TTL = 14 * 86400;
 const AUTH_PARAMS = ['response_type', 'client_id', 'redirect_uri', 'scope', 'state', 'code_challenge', 'code_challenge_method'];
 
+// Sign-in links back to this site get a newsletter tick box. The site itself sends the emails.
+const NEWSLETTER_ORIGIN = 'https://games.multiportllc.com';
+
 export default {
   async fetch(request, env) {
     try {
@@ -67,11 +70,13 @@ async function route(request, env) {
   if (pathname === '/oauth/userinfo') return oauth.userinfo(request, db);
   // Trades the code from a "Sign in with Multiport" link for the username, once.
   if (pathname === '/connect/verify') {
-    const row = await db.prepare('DELETE FROM login_codes WHERE hash = ? AND client_id = ? RETURNING user_id, expires_at')
+    const row = await db.prepare('DELETE FROM login_codes WHERE hash = ? AND client_id = ? RETURNING user_id, scope, expires_at')
       .bind(await sha256(url.searchParams.get('code') || ''), `link:${url.searchParams.get('site')}`).first();
     const who = row && row.expires_at >= now()
       && await db.prepare('SELECT id, username FROM users WHERE id = ?').bind(row.user_id).first();
-    return who ? json({ sub: String(who.id), username: who.username }) : json({ error: 'invalid_code' }, 400);
+    return who
+      ? json({ sub: String(who.id), username: who.username, ...(row.scope === 'newsletter' && { newsletter: true }) })
+      : json({ error: 'invalid_code' }, 400);
   }
 
   // Everything below is used from a browser, with cookies.
@@ -204,13 +209,17 @@ async function route(request, env) {
     if (wanted.length <= 500 && validRedirectUri(wanted)) target = new URL(wanted);
     if (!target) return page(views.errorPage('This link doesn’t work', 'The return address must be an https page.'), 400);
     target.searchParams.delete('multiport_code');
+    target.searchParams.delete('multiport_newsletter');
+    const newsletter = target.origin === NEWSLETTER_ORIGIN;
     if (!user) return signInFirst();
-    if (method === 'GET') return page(views.connectPage({ csrf, user, url: wanted, host: target.host }));
+    if (method === 'GET') return page(views.connectPage({ csrf, user, url: wanted, host: target.host, newsletter }));
     if (form.get('decision') === 'allow') {
       const code = randomToken();
+      const subscribe = newsletter && form.get('newsletter') === '1';
       await db.prepare('INSERT INTO login_codes (hash, client_id, user_id, redirect_uri, scope, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(await sha256(code), `link:${target.origin}`, user.id, target.toString(), 'profile', now() + 600).run();
+        .bind(await sha256(code), `link:${target.origin}`, user.id, target.toString(), subscribe ? 'newsletter' : 'profile', now() + 600).run();
       target.searchParams.set('multiport_code', code);
+      if (subscribe) target.searchParams.set('multiport_newsletter', '1');
     }
     return redirect(target.toString(), cookies);
   }

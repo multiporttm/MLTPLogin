@@ -46,6 +46,10 @@ npx wrangler secret put RESEND_API_KEY
 
 Open `/developers`, enter the page to come back to, and copy the link. No registration needed.
 
+Links back to `games.multiportllc.com` also show a "Subscribe to the newsletter" tick box.
+If ticked, the return address gets `&multiport_newsletter=1`, and `/connect/verify` answers with
+`"newsletter": true`. Trust that answer, not the address. The games site sends the emails.
+
 ## Connect an app (full OAuth 2.0)
 
 Register it at `/developers`, then:

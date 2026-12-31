@@ -200,6 +200,18 @@ try {
   assert.equal((await check('https://site.example')).json().username, 'Player1');
   assert.equal((await check('https://site.example')).status, 400, 'code is single use');
 
+  // Newsletter tick box: only for the games site, off unless ticked.
+  assert.doesNotMatch((await call(connect)).text, /name="newsletter"/);
+  const games = 'https://games.multiportllc.com/';
+  assert.match((await call(`/connect?${new URLSearchParams({ url: games })}`)).text, /name="newsletter"/);
+  for (const ticked of [false, true]) {
+    res = await call('/connect', { form: { csrf, url: games, decision: 'allow', ...(ticked && { newsletter: '1' }) } });
+    const query = new URL(res.location).searchParams;
+    assert.equal(query.get('multiport_newsletter'), ticked ? '1' : null);
+    const info = (await api(`/connect/verify?${new URLSearchParams({ site: 'https://games.multiportllc.com', code: query.get('multiport_code') })}`)).json();
+    assert.equal(info.newsletter, ticked ? true : undefined);
+  }
+
   console.log('All flow checks passed');
 } finally {
   process.kill(-server.pid);

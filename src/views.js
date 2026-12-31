@@ -210,12 +210,13 @@ ${clients.map((c) => `
 </form>`}
 </details>`, { wide: true });
 
-export const connectPage = ({ csrf, user, url, host }) => layout('Sign in', `
+export const connectPage = ({ csrf, user, url, host, newsletter }) => layout('Sign in', `
 <h1>Sign in to ${e(host)}</h1>
 <p class="chip">${e(user.username)}</p>
 <p><strong>${e(host)}</strong> will see your Multiport username. Continue only if you trust this site.</p>
 <form method="post" action="/connect">
   ${hidden({ csrf, url })}
+  ${newsletter ? '<label class="check"><input type="checkbox" name="newsletter" value="1"> Subscribe to the newsletter</label>' : ''}
   <div class="actions">
     <button class="secondary" name="decision" value="deny">Cancel</button>
     <button name="decision" value="allow">Continue</button>
